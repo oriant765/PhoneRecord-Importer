@@ -3,7 +3,9 @@
 const API_URL="https://sgwryxdurvncrqkzlyqs.supabase.co/functions/v1/phonerecord-import";
 const $=id=>document.getElementById(id);
 const state={zip:null,entries:[],files:[],contacts:{},duplicates:{},busy:false,failed:[]};
-const key=()=>$("apiKey").value.trim();
+// HTTP header values must be ISO-8859-1. The importer key is ASCII, so discard
+// invisible/non-ASCII characters accidentally introduced by copy/paste.
+const key=()=>$("apiKey").value.replace(/[^\x20-\x7E]/g,"").trim();
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const sizeText=n=>n<1048576?(n/1024).toFixed(0)+" KB":(n/1048576).toFixed(1)+" MB";
 function dateParts(name){const m=/^(\d{4})(\d{2})(\d{2})_(\d{2})(\d{2})(\d{2})\.aac$/i.exec(name);if(!m)throw Error("Неверное имя аудиофайла: "+name);return m.slice(1).map(Number);}
@@ -14,7 +16,7 @@ function localTimestamp(name,zone){
  if(!Number.isFinite(guess))throw Error("Некорректная дата "+name);return new Date(guess).toISOString();
 }
 async function hashBlob(blob){const d=await crypto.subtle.digest("SHA-256",await blob.arrayBuffer());return Array.from(new Uint8Array(d),b=>b.toString(16).padStart(2,"0")).join("");}
-async function apiFetch(options={}){const r=await fetch(API_URL,{...options,headers:{...(options.headers||{}),"x-phonerecord-import-api-key":key()}});const data=await r.json().catch(()=>({error:"Некорректный ответ сервера"}));if(!r.ok)throw Error(data.error||("HTTP "+r.status));return data;}
+async function apiFetch(options={}){const apiKey=key();if(!apiKey)throw Error("Введи PHONERECORD_IMPORT_API_KEY (только латинские символы).");const r=await fetch(API_URL,{...options,headers:{...(options.headers||{}),"x-phonerecord-import-api-key":apiKey}});const data=await r.json().catch(()=>({error:"Некорректный ответ сервера"}));if(!r.ok)throw Error(data.error||("HTTP "+r.status));return data;}
 function busy(v){state.busy=v;$("scanButton").disabled=v||!state.zip||!key();$("importButton").disabled=v||!state.files.some(f=>!f.duplicate);}
 function log(msg,type=""){const el=document.createElement("div");if(type)el.className=type;el.textContent=msg;$("log").appendChild(el);$("log").scrollTop=$("log").scrollHeight;}
 function progress(done,total){const p=total?Math.round(done/total*100):0;$("progressBar").style.width=p+"%";$("progressPercent").textContent=p+"%";$("progressLabel").textContent=done+" из "+total+" файлов обработано";}
