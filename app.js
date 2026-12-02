@@ -14,7 +14,7 @@ function localTimestamp(name,zone){
  if(!Number.isFinite(guess))throw Error("Некорректная дата "+name);return new Date(guess).toISOString();
 }
 async function hashBlob(blob){const d=await crypto.subtle.digest("SHA-256",await blob.arrayBuffer());return Array.from(new Uint8Array(d),b=>b.toString(16).padStart(2,"0")).join("");}
-async function apiFetch(options={}){const r=await fetch(API_URL,{...options,headers:{...(options.headers||{}),"x-device-api-key":key()}});const data=await r.json().catch(()=>({error:"Некорректный ответ сервера"}));if(!r.ok)throw Error(data.error||("HTTP "+r.status));return data;}
+async function apiFetch(options={}){const r=await fetch(API_URL,{...options,headers:{...(options.headers||{}),"x-phonerecord-import-api-key":key()}});const data=await r.json().catch(()=>({error:"Некорректный ответ сервера"}));if(!r.ok)throw Error(data.error||("HTTP "+r.status));return data;}
 function busy(v){state.busy=v;$("scanButton").disabled=v||!state.zip||!key();$("importButton").disabled=v||!state.files.some(f=>!f.duplicate);}
 function log(msg,type=""){const el=document.createElement("div");if(type)el.className=type;el.textContent=msg;$("log").appendChild(el);$("log").scrollTop=$("log").scrollHeight;}
 function progress(done,total){const p=total?Math.round(done/total*100):0;$("progressBar").style.width=p+"%";$("progressPercent").textContent=p+"%";$("progressLabel").textContent=done+" из "+total+" файлов обработано";}
@@ -29,7 +29,7 @@ async function chooseZip(file){
  state.zip=file;state.entries=[];state.files=[];$("resultsPanel").classList.add("hidden");$("progressPanel").classList.add("hidden");$("fileTitle").textContent=file.name;$("fileSubtitle").textContent=sizeText(file.size)+" · готов к проверке";$("scanButton").disabled=!key();
 }
 async function scan(){
- if(!state.zip||!key()){alert("Укажи DEVICE_API_KEY и выбери ZIP-архив.");return;}busy(true);$("scanButton").querySelector("span").textContent="Распаковка и проверка…";
+ if(!state.zip||!key()){alert("Укажи PHONERECORD_IMPORT_API_KEY и выбери ZIP-архив.");return;}busy(true);$("scanButton").querySelector("span").textContent="Распаковка и проверка…";
  try{
   const zone=$("timezone").value.trim();new Intl.DateTimeFormat("en-US",{timeZone:zone}).format(new Date());
   const zip=await JSZip.loadAsync(state.zip,{checkCRC32:false}),entries=[];
@@ -43,7 +43,7 @@ async function scan(){
 }
 async function uploadOne(f){const blob=await f.entry.async("blob"),form=new FormData();form.append("metadata",JSON.stringify({folderPhone:f.folderPhone,filename:f.filename,sha256:f.sha256,recordedAt:f.recordedAt,size:f.size}));form.append("file",blob,f.filename);return apiFetch({method:"POST",body:form});}
 async function importFiles(files){
- if(!key()){alert("Укажи DEVICE_API_KEY.");return;}busy(true);$("progressPanel").classList.remove("hidden");$("progressPanel").scrollIntoView({behavior:"smooth",block:"start"});$("log").innerHTML="";$("retryButton").classList.add("hidden");
+ if(!key()){alert("Укажи PHONERECORD_IMPORT_API_KEY.");return;}busy(true);$("progressPanel").classList.remove("hidden");$("progressPanel").scrollIntoView({behavior:"smooth",block:"start"});$("log").innerHTML="";$("retryButton").classList.add("hidden");
  let done=0,uploaded=0,skipped=0,failed=0;const queue=[...files];state.failed=[];progress(0,queue.length);$("progressTitle").textContent="Импорт выполняется";$("progressStatus").textContent="В процессе";
  const worker=async()=>{while(queue.length){const f=queue.shift();try{const r=await uploadOne(f);if(r.uploaded){uploaded++;log("Загружено: "+f.folderPhone+"/"+f.filename,"ok");}else{skipped++;log("Пропуск (дубликат): "+f.filename,"warn");}}catch(e){failed++;state.failed.push(f);log("Ошибка "+f.filename+": "+e.message,"err");}done++;progress(done,files.length);$("uploadedCount").textContent=uploaded;$("skippedCount").textContent=skipped;$("failedCount").textContent=failed;}};
  await Promise.all([worker(),worker()]);$("progressTitle").textContent=failed?"Импорт завершён с ошибками":"Импорт завершён";$("progressStatus").textContent=failed?"Нужна проверка":"Готово";if(failed)$("retryButton").classList.remove("hidden");$("importButton").disabled=true;busy(false);
