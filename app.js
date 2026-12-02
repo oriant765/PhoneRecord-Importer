@@ -5,7 +5,7 @@ const $=id=>document.getElementById(id);
 const state={zip:null,entries:[],files:[],contacts:{},duplicates:{},busy:false,failed:[]};
 // HTTP header values must be ISO-8859-1. The importer key is ASCII, so discard
 // invisible/non-ASCII characters accidentally introduced by copy/paste.
-const key=()=>$("apiKey").value.replace(/[^\x20-\x7E]/g,"").trim();
+const EXPECTED_KEY_LENGTH=53;\nconst key=()=>$("apiKey").value.replace(/[^\x20-\x7E]/g,"").trim();\nfunction updateKeyStatus(){const n=key().length;const el=$("keyStatus");el.textContent="Введено: "+n+" символов. Требуется: "+EXPECTED_KEY_LENGTH+".";el.style.color=n===EXPECTED_KEY_LENGTH?"#55c58a":n>EXPECTED_KEY_LENGTH?"#e6a04b":"";$("scanButton").disabled=!state.zip||n!==EXPECTED_KEY_LENGTH||state.busy;}
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const sizeText=n=>n<1048576?(n/1024).toFixed(0)+" KB":(n/1048576).toFixed(1)+" MB";
 function dateParts(name){const m=/^(\d{4})(\d{2})(\d{2})_(\d{2})(\d{2})(\d{2})\.aac$/i.exec(name);if(!m)throw Error("Неверное имя аудиофайла: "+name);return m.slice(1).map(Number);}
@@ -16,8 +16,8 @@ function localTimestamp(name,zone){
  if(!Number.isFinite(guess))throw Error("Некорректная дата "+name);return new Date(guess).toISOString();
 }
 async function hashBlob(blob){const d=await crypto.subtle.digest("SHA-256",await blob.arrayBuffer());return Array.from(new Uint8Array(d),b=>b.toString(16).padStart(2,"0")).join("");}
-async function apiFetch(options={}){const apiKey=key();if(!apiKey)throw Error("Введи PHONERECORD_IMPORT_API_KEY (только латинские символы).");const r=await fetch(API_URL,{...options,headers:{...(options.headers||{}),"x-phonerecord-import-api-key":apiKey}});const data=await r.json().catch(()=>({error:"Некорректный ответ сервера"}));if(!r.ok){const detail=data.expectedLength!==undefined?" (длина ключа на сервере: "+data.expectedLength+", на сайте: "+data.receivedLength+")":"";throw Error((data.error||("HTTP "+r.status))+detail);}return data;}
-function busy(v){state.busy=v;$("scanButton").disabled=v||!state.zip||!key();$("importButton").disabled=v||!state.files.some(f=>!f.duplicate);}
+async function apiFetch(options={}){const apiKey=key();if(!apiKey)throw Error("Введи PHONERECORD_IMPORT_API_KEY.");if(apiKey.length!==EXPECTED_KEY_LENGTH)throw Error("Неверная длина ключа: "+apiKey.length+" символов. Нужно ровно "+EXPECTED_KEY_LENGTH+". Проверь, что скопировано только значение секрета.");const r=await fetch(API_URL,{...options,headers:{...(options.headers||{}),"x-phonerecord-import-api-key":apiKey}});const data=await r.json().catch(()=>({error:"Некорректный ответ сервера"}));if(!r.ok){const detail=data.expectedLength!==undefined?" (длина ключа на сервере: "+data.expectedLength+", на сайте: "+data.receivedLength+")":"";throw Error((data.error||("HTTP "+r.status))+detail);}return data;}
+function busy(v){state.busy=v;$("scanButton").disabled=v||!state.zip||key().length!==EXPECTED_KEY_LENGTH;$("importButton").disabled=v||!state.files.some(f=>!f.duplicate);}
 function log(msg,type=""){const el=document.createElement("div");if(type)el.className=type;el.textContent=msg;$("log").appendChild(el);$("log").scrollTop=$("log").scrollHeight;}
 function progress(done,total){const p=total?Math.round(done/total*100):0;$("progressBar").style.width=p+"%";$("progressPercent").textContent=p+"%";$("progressLabel").textContent=done+" из "+total+" файлов обработано";}
 function render(){
@@ -28,7 +28,7 @@ function render(){
 }
 async function chooseZip(file){
  if(!file)return;if(!/\.zip$/i.test(file.name)){alert("Выбери ZIP-архив.");return;}
- state.zip=file;state.entries=[];state.files=[];$("resultsPanel").classList.add("hidden");$("progressPanel").classList.add("hidden");$("fileTitle").textContent=file.name;$("fileSubtitle").textContent=sizeText(file.size)+" · готов к проверке";$("scanButton").disabled=!key();
+ state.zip=file;state.entries=[];state.files=[];$("resultsPanel").classList.add("hidden");$("progressPanel").classList.add("hidden");$("fileTitle").textContent=file.name;$("fileSubtitle").textContent=sizeText(file.size)+" · готов к проверке";updateKeyStatus();
 }
 async function scan(){
  if(!state.zip||!key()){alert("Укажи PHONERECORD_IMPORT_API_KEY и выбери ZIP-архив.");return;}busy(true);$("scanButton").querySelector("span").textContent="Распаковка и проверка…";
@@ -50,6 +50,6 @@ async function importFiles(files){
  const worker=async()=>{while(queue.length){const f=queue.shift();try{const r=await uploadOne(f);if(r.uploaded){uploaded++;log("Загружено: "+f.folderPhone+"/"+f.filename,"ok");}else{skipped++;log("Пропуск (дубликат): "+f.filename,"warn");}}catch(e){failed++;state.failed.push(f);log("Ошибка "+f.filename+": "+e.message,"err");}done++;progress(done,files.length);$("uploadedCount").textContent=uploaded;$("skippedCount").textContent=skipped;$("failedCount").textContent=failed;}};
  await Promise.all([worker(),worker()]);$("progressTitle").textContent=failed?"Импорт завершён с ошибками":"Импорт завершён";$("progressStatus").textContent=failed?"Нужна проверка":"Готово";if(failed)$("retryButton").classList.remove("hidden");$("importButton").disabled=true;busy(false);
 }
-$("zipFile").addEventListener("change",e=>chooseZip(e.target.files[0]));$("apiKey").addEventListener("input",()=>{$("scanButton").disabled=!state.zip||!key()||state.busy;});$("scanButton").addEventListener("click",scan);$("importButton").addEventListener("click",()=>importFiles(state.files.filter(f=>!f.duplicate)));$("retryButton").addEventListener("click",()=>{const retry=[...state.failed];state.failed=[];importFiles(retry);});
+$("zipFile").addEventListener("change",e=>chooseZip(e.target.files[0]));$("apiKey").addEventListener("input",updateKeyStatus);updateKeyStatus();$("scanButton").addEventListener("click",scan);$("importButton").addEventListener("click",()=>importFiles(state.files.filter(f=>!f.duplicate)));$("retryButton").addEventListener("click",()=>{const retry=[...state.failed];state.failed=[];importFiles(retry);});
 const drop=$("dropzone");["dragenter","dragover"].forEach(n=>drop.addEventListener(n,e=>{e.preventDefault();drop.classList.add("dragover");}));["dragleave","drop"].forEach(n=>drop.addEventListener(n,e=>{e.preventDefault();drop.classList.remove("dragover");}));drop.addEventListener("drop",e=>chooseZip(e.dataTransfer.files[0]));$("timezone").value=Intl.DateTimeFormat().resolvedOptions().timeZone||"UTC";
 })();
