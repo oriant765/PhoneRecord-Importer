@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="ru"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#10131b">
+<title>PhoneRecord Importer — Neon TEST</title><link rel="stylesheet" href="../styles.css?v=20261203-neon-test">
+<script defer src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script><script defer src="./app.js?v=20261203-neon-test"></script>
+</head><body><main class="shell">
+<header class="topbar"><a class="brand" href="./"><span class="brand-mark">PR</span><span>PhoneRecord <span class="muted">Importer</span></span></a><span class="private-label"><span class="dot"></span> NEON TEST</span></header>
+<section class="intro"><div class="eyebrow">ORIANT-TEST · NEON MIGRATION</div><h1>Тестовый импорт<br><span>телефонных звонков</span></h1><p>Это отдельная тестовая страница. Проверка архива читает только тестовую базу Neon. Кнопка импорта загружает не более одного нового аудиофайла за раз.</p></section>
+<section class="panel" style="border-color:#b78a38;background:linear-gradient(145deg,#2b2418,#171a22)"><div class="section-heading"><div><div class="step" style="color:#f4c66b">ТЕСТОВЫЙ РЕЖИМ</div><h2>Не рабочий импортёр</h2></div><span class="step-icon" style="color:#f4c66b;background:#f4c66b18">!</span></div><p style="color:#d8c49b;font-size:12px;line-height:1.7;margin:0">Используется Neon test branch и Storage старого Supabase. Рабочий сайт и рабочая функция не меняются. После проверки одного звонка остановись и сообщи результат.</p></section>
+<section class="panel setup-panel"><div class="section-heading"><div><div class="step">01 / ПОДКЛЮЧЕНИЕ</div><h2>Доступ к тестовой функции</h2></div><span class="step-icon">⌁</span></div>
+<label class="field-label" for="apiKey">PHONERECORD_IMPORT_API_KEY</label><input id="apiKey" type="password" autocomplete="off" spellcheck="false" placeholder="Вставь ключ доступа"><div class="field-note" id="keyStatus">Введено: 0 символов. Требуется: 53.</div><div class="field-note">Ключ используется только в текущей вкладке и не сохраняется в GitHub или браузере.</div></section>
+<section class="panel"><div class="section-heading"><div><div class="step">02 / ИСХОДНЫЕ ДАННЫЕ</div><h2>Архив записей</h2></div><span class="step-icon">▤</span></div>
+<label class="dropzone" id="dropzone" for="zipFile"><input id="zipFile" type="file" accept=".zip,application/zip"><span class="upload-icon">↑</span><strong id="fileTitle">Перетащи ZIP сюда</strong><span id="fileSubtitle">PhoneRecord.zip · архив обрабатывается локально</span><span class="file-chip">ZIP · локальная распаковка</span></label>
+<div class="field-row"><label class="field-label" for="timezone">Часовой пояс архива</label><input id="timezone" type="text" spellcheck="false" placeholder="Например, Europe/Moscow"><div class="field-note">По умолчанию используется часовой пояс устройства.</div></div>
+<button class="primary-button" id="scanButton" disabled><span>Проверить архив</span><span class="button-arrow">→</span></button></section>
+<section class="panel results-panel hidden" id="resultsPanel"><div class="section-heading"><div><div class="step">03 / ПРОВЕРКА</div><h2>Содержимое архива</h2></div><span class="status-pill" id="scanStatus">Проверено</span></div>
+<div class="stats"><div class="stat"><strong id="totalCount">0</strong><span>всего файлов</span></div><div class="stat"><strong id="newCount">0</strong><span>новых</span></div><div class="stat"><strong id="duplicateCount">0</strong><span>повторов</span></div><div class="stat"><strong id="unmatchedCount">0</strong><span>без контакта</span></div></div>
+<div class="legend"><span><i class="legend-dot green"></i> Новый файл</span><span><i class="legend-dot gray"></i> Уже существует</span><span><i class="legend-dot amber"></i> Нет контакта</span></div>
+<div class="table-wrap"><table><thead><tr><th>Файл / номер</th><th>Дата и время</th><th>Контакт Telegram</th><th>Статус</th></tr></thead><tbody id="fileRows"></tbody></table></div><div class="table-foot" id="tableFoot"></div>
+<button class="primary-button" id="importButton" disabled><span>Загрузить один тестовый звонок</span><span class="button-arrow">→</span></button></section>
+<section class="panel progress-panel hidden" id="progressPanel"><div class="section-heading"><div><div class="step">04 / ЗАГРУЗКА</div><h2 id="progressTitle">Импорт выполняется</h2></div><span class="status-pill" id="progressStatus">В процессе</span></div>
+<div class="progress-meta"><span id="progressLabel">Подготовка…</span><strong id="progressPercent">0%</strong></div><div class="progress-track"><div id="progressBar"></div></div>
+<div class="progress-stats"><span><strong id="uploadedCount">0</strong> загружено</span><span><strong id="skippedCount">0</strong> пропущено</span><span><strong id="failedCount">0</strong> ошибок</span></div><div class="log" id="log" aria-live="polite"></div><button class="secondary-button hidden" id="retryButton">Повторить ошибку</button></section>
+<footer><span>PhoneRecord Importer · Neon test</span><span>Рабочий импортёр не изменён</span></footer>
+</main></body></html>
