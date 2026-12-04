@@ -3,7 +3,7 @@
 const API_URL="https://kzezuaziblfphjczbbit.supabase.co/functions/v1/phonerecord-import";
 const TEST_IMPORT_LIMIT=1;
 const $=id=>document.getElementById(id);
-const state={zip:null,entries:[],files:[],contacts:{},duplicates:{},busy:false,failed:[]};
+const state={zip:null,entries:[],files:[],contacts:{},duplicates:{},busy:false,failed:[],lastUploadedRecordingId:null};
 // HTTP header values must be ISO-8859-1. The importer key is ASCII, so discard
 // invisible/non-ASCII characters accidentally introduced by copy/paste.
 const key=()=>$("apiKey").value.replace(/[^\x20-\x7E]/g,"").trim();
@@ -47,12 +47,31 @@ async function scan(){
  }catch(e){alert("Не удалось проверить архив: "+e.message);}finally{$("scanButton").querySelector("span").textContent="Проверить архив";busy(false);}
 }
 async function uploadOne(f){const blob=await f.entry.async("blob"),form=new FormData();form.append("metadata",JSON.stringify({folderPhone:f.folderPhone,filename:f.filename,sha256:f.sha256,recordedAt:f.recordedAt,size:f.size}));form.append("file",blob,f.filename);return apiFetch({method:"POST",body:form});}
-async function importFiles(files){
+
+async function verifyUploaded(){
+ const recordingId=state.lastUploadedRecordingId;
+ if(!recordingId){alert("Сначала загрузи один пробный звонок.");return;}
+ const button=$("verifyButton");button.disabled=true;$("verifyStatus").textContent="Скачивание и проверка SHA-256…";busy(true);
+ try{
+  const result=await apiFetch({method:"POST",headers:{"Content-Type":"application/json"},signal:AbortSignal.timeout(30000),body:JSON.stringify({action:"verify",recordingId})});
+  if(result.sha256_match&&result.size_match){
+   $("verifyStatus").textContent="Успешно: размер и SHA-256 совпадают";
+   log("Проверка Storage: SHA-256 совпадает с Neon; размер "+result.size_bytes+" байт.","ok");
+  }else{
+   $("verifyStatus").textContent="ОШИБКА: контрольные значения не совпадают";
+   log("Проверка не пройдена: size_match="+result.size_match+", sha256_match="+result.sha256_match,"err");
+  }
+ }catch(e){
+  $("verifyStatus").textContent="Ошибка проверки: "+e.message;
+  log("Проверка скачанного файла: "+e.message,"err");
+ }finally{button.disabled=false;busy(false);}
+}
+\nasync function importFiles(files){
  if(!key()){alert("Укажи PHONERECORD_IMPORT_API_KEY.");return;}busy(true);$("progressPanel").classList.remove("hidden");$("progressPanel").scrollIntoView({behavior:"smooth",block:"start"});$("log").innerHTML="";$("retryButton").classList.add("hidden");
  let done=0,uploaded=0,skipped=0,failed=0;const queue=[...files];state.failed=[];progress(0,queue.length);$("progressTitle").textContent="Импорт выполняется";$("progressStatus").textContent="В процессе";
- const worker=async()=>{while(queue.length){const f=queue.shift();try{const r=await uploadOne(f);if(r.uploaded){uploaded++;log("Загружено: "+f.folderPhone+"/"+f.filename,"ok");}else{skipped++;log("Пропуск (дубликат): "+f.filename,"warn");}}catch(e){failed++;state.failed.push(f);log("Ошибка "+f.filename+": "+e.message,"err");}done++;progress(done,files.length);$("uploadedCount").textContent=uploaded;$("skippedCount").textContent=skipped;$("failedCount").textContent=failed;}};
+ const worker=async()=>{while(queue.length){const f=queue.shift();try{const r=await uploadOne(f);if(r.uploaded){uploaded++;state.lastUploadedRecordingId=r.recording_id;$("verifyButton").classList.remove("hidden");$("verifyButton").disabled=false;$("verifyStatus").textContent="Готов к проверке";log("Загружено: "+f.folderPhone+"/"+f.filename,"ok");}else{skipped++;log("Пропуск (дубликат): "+f.filename,"warn");}}catch(e){failed++;state.failed.push(f);log("Ошибка "+f.filename+": "+e.message,"err");}done++;progress(done,files.length);$("uploadedCount").textContent=uploaded;$("skippedCount").textContent=skipped;$("failedCount").textContent=failed;}};
  await Promise.all([worker(),worker()]);$("progressTitle").textContent=failed?"Импорт завершён с ошибками":"Импорт завершён";$("progressStatus").textContent=failed?"Нужна проверка":"Готово";if(failed)$("retryButton").classList.remove("hidden");$("importButton").disabled=true;busy(false);
 }
-$("zipFile").addEventListener("change",e=>chooseZip(e.target.files[0]));$("apiKey").addEventListener("input",updateKeyStatus);updateKeyStatus();$("scanButton").addEventListener("click",scan);$("importButton").addEventListener("click",()=>{const first=state.files.find(f=>!f.duplicate);if(first)importFiles([first]);});$("retryButton").addEventListener("click",()=>{const retry=[...state.failed];state.failed=[];importFiles(retry);});
+$("zipFile").addEventListener("change",e=>chooseZip(e.target.files[0]));$("apiKey").addEventListener("input",updateKeyStatus);updateKeyStatus();$("scanButton").addEventListener("click",scan);$("importButton").addEventListener("click",()=>{const first=state.files.find(f=>!f.duplicate);if(first)importFiles([first]);});$("retryButton").addEventListener("click",()=>{const retry=[...state.failed];state.failed=[];importFiles(retry);});$("verifyButton").addEventListener("click",verifyUploaded);
 const drop=$("dropzone");["dragenter","dragover"].forEach(n=>drop.addEventListener(n,e=>{e.preventDefault();drop.classList.add("dragover");}));["dragleave","drop"].forEach(n=>drop.addEventListener(n,e=>{e.preventDefault();drop.classList.remove("dragover");}));drop.addEventListener("drop",e=>chooseZip(e.dataTransfer.files[0]));$("timezone").value=Intl.DateTimeFormat().resolvedOptions().timeZone||"UTC";
 })();
