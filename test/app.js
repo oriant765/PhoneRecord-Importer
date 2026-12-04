@@ -55,10 +55,13 @@ async function transcribeApprovedCalls(){
   const result=await apiFetch({method:"POST",headers:{"Content-Type":"application/json"},signal:AbortSignal.timeout(60000),body:JSON.stringify({action:"transcribe-imports"})});
   const outcomes=result.outcomes||[];
   const submitted=outcomes.filter(x=>x.status==="submitted").length;
-  $("transcribeStatus").textContent="Отправлено на транскрибацию: "+submitted+" из 7. Ошибок: "+outcomes.filter(x=>x.http_status>=300).length+".";
-  for(const item of outcomes){log("Транскрибация "+item.recording_id+": "+item.status+(item.error?" — "+item.error:""),item.status==="submitted"?"ok":"warn");}
+  const already=outcomes.filter(x=>x.status==="already_started").length;
+  const failures=outcomes.filter(x=>x.http_status>=300);
+  $("transcribeStatus").textContent="Отправлено: "+submitted+"; уже запущено/готово: "+already+"; ошибок: "+failures.length+"."+(failures.length?" Первая ошибка: "+(failures[0].error||failures[0].status):"");
+  for(const item of outcomes){log("Транскрибация "+item.recording_id+": "+item.status+(item.error?" — "+item.error:""),item.status==="submitted"?"ok":item.http_status>=300?"err":"warn");}
+  button.dataset.finished=String(outcomes.length===7&&failures.length===0);
  }catch(e){$("transcribeStatus").textContent="Не удалось запустить: "+e.message;log("Запуск транскрибации: "+e.message,"err");}
- finally{button.disabled=!key();}
+ finally{button.disabled=!key()||button.dataset.finished==="true";}
 }
 
 async function uploadOne(f){const blob=await f.entry.async("blob"),form=new FormData();form.append("metadata",JSON.stringify({folderPhone:f.folderPhone,filename:f.filename,sha256:f.sha256,recordedAt:f.recordedAt,size:f.size}));form.append("file",blob,f.filename);return apiFetch({method:"POST",body:form});}
