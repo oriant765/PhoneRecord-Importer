@@ -3,7 +3,7 @@
 const API_URL="https://kzezuaziblfphjczbbit.supabase.co/functions/v1/phonerecord-import";
 const TEST_IMPORT_LIMIT=1;
 const $=id=>document.getElementById(id);
-const state={zip:null,entries:[],files:[],contacts:{},duplicates:{},busy:false,failed:[],lastUploadedRecordingId:null};
+const state={zip:null,entries:[],files:[],contacts:{},duplicates:{},busy:false,failed:[],lastUploadedRecordingId:"d52c61ea-aac7-40e3-b5ec-32d2030825c8"};
 // HTTP header values must be ISO-8859-1. The importer key is ASCII, so discard
 // invisible/non-ASCII characters accidentally introduced by copy/paste.
 const key=()=>$("apiKey").value.replace(/[^\x20-\x7E]/g,"").trim();
@@ -43,7 +43,7 @@ async function scan(){
   for(let i=0;i<entries.length;i++){const e=entries[i],blob=await e.entry.async("blob");if(blob.size>104857600)throw Error(e.path+" превышает лимит 100 MB.");e.size=blob.size;e.sha256=await hashBlob(blob);e.recordedAt=localTimestamp(e.filename,zone);manifest.push({folderPhone:e.folderPhone,filename:e.filename,sha256:e.sha256,recordedAt:e.recordedAt,size:e.size});$("fileSubtitle").textContent="Проверка SHA-256: "+(i+1)+" / "+entries.length;}
   $("fileSubtitle").textContent="SHA-256 готов. Сверка контактов и дубликатов с Neon…";
   const result=await apiFetch({method:"POST",headers:{"Content-Type":"application/json"},signal:AbortSignal.timeout(30000),body:JSON.stringify({action:"inspect",files:manifest})});
-  state.entries=entries;state.contacts=result.contacts||{};state.duplicates=result.duplicates||{};state.files=entries.map(e=>({...e,duplicate:!!state.duplicates[e.sha256]}));render();$("resultsPanel").classList.remove("hidden");$("scanStatus").textContent="Проверка завершена";$("fileSubtitle").textContent=entries.length+" аудиофайлов проверено";$("resultsPanel").scrollIntoView({behavior:"smooth",block:"start"});
+  state.entries=entries;state.contacts=result.contacts||{};state.duplicates=result.duplicates||{};state.files=entries.map(e=>({...e,duplicate:!!state.duplicates[e.sha256]}));render();$("resultsPanel").classList.remove("hidden");if(state.lastUploadedRecordingId)$("verifyButton").classList.remove("hidden");$("scanStatus").textContent="Проверка завершена";$("fileSubtitle").textContent=entries.length+" аудиофайлов проверено";$("resultsPanel").scrollIntoView({behavior:"smooth",block:"start"});
  }catch(e){alert("Не удалось проверить архив: "+e.message);}finally{$("scanButton").querySelector("span").textContent="Проверить архив";busy(false);}
 }
 async function uploadOne(f){const blob=await f.entry.async("blob"),form=new FormData();form.append("metadata",JSON.stringify({folderPhone:f.folderPhone,filename:f.filename,sha256:f.sha256,recordedAt:f.recordedAt,size:f.size}));form.append("file",blob,f.filename);return apiFetch({method:"POST",body:form});}
