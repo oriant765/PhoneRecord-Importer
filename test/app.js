@@ -66,7 +66,8 @@ async function verifyUploaded(){
   log("Проверка скачанного файла: "+e.message,"err");
  }finally{button.disabled=false;busy(false);}
 }
-\nasync function importFiles(files){
+
+async function importFiles(files){
  if(!key()){alert("Укажи PHONERECORD_IMPORT_API_KEY.");return;}busy(true);$("progressPanel").classList.remove("hidden");$("progressPanel").scrollIntoView({behavior:"smooth",block:"start"});$("log").innerHTML="";$("retryButton").classList.add("hidden");
  let done=0,uploaded=0,skipped=0,failed=0;const queue=[...files];state.failed=[];progress(0,queue.length);$("progressTitle").textContent="Импорт выполняется";$("progressStatus").textContent="В процессе";
  const worker=async()=>{while(queue.length){const f=queue.shift();try{const r=await uploadOne(f);if(r.uploaded){uploaded++;state.lastUploadedRecordingId=r.recording_id;$("verifyButton").classList.remove("hidden");$("verifyButton").disabled=false;$("verifyStatus").textContent="Готов к проверке";log("Загружено: "+f.folderPhone+"/"+f.filename,"ok");}else{skipped++;log("Пропуск (дубликат): "+f.filename,"warn");}}catch(e){failed++;state.failed.push(f);log("Ошибка "+f.filename+": "+e.message,"err");}done++;progress(done,files.length);$("uploadedCount").textContent=uploaded;$("skippedCount").textContent=skipped;$("failedCount").textContent=failed;}};
