@@ -7,7 +7,7 @@ const state={zip:null,entries:[],files:[],contacts:{},duplicates:{},busy:false,f
 // HTTP header values must be ISO-8859-1. The importer key is ASCII, so discard
 // invisible/non-ASCII characters accidentally introduced by copy/paste.
 const key=()=>$("apiKey").value.replace(/[^\x20-\x7E]/g,"").trim();
-function updateKeyStatus(){const n=key().length;const el=$("keyStatus");el.textContent="Введено: "+n+" символов.";$("scanButton").disabled=!state.zip||n===0||state.busy;}
+function updateKeyStatus(){const raw=$("apiKey").value;const cleaned=key();const n=cleaned.length;const el=$("keyStatus");el.textContent="Введено: "+raw.length+" символов."+(raw.length!==n?" · после очистки ключа: "+n+" символов (пробелы и неподдерживаемые знаки не учитываются).":"");$("scanButton").disabled=!state.zip||n===0||state.busy;}
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const sizeText=n=>n<1048576?(n/1024).toFixed(0)+" KB":(n/1048576).toFixed(1)+" MB";
 function dateParts(name){const m=/^(\d{4})(\d{2})(\d{2})_(\d{2})(\d{2})(\d{2})\.aac$/i.exec(name);if(!m)throw Error("Неверное имя аудиофайла: "+name);return m.slice(1).map(Number);}
