@@ -6,9 +6,8 @@ const $=id=>document.getElementById(id);
 const state={zip:null,entries:[],files:[],contacts:{},duplicates:{},busy:false,failed:[]};
 // HTTP header values must be ISO-8859-1. The importer key is ASCII, so discard
 // invisible/non-ASCII characters accidentally introduced by copy/paste.
-const EXPECTED_KEY_LENGTH=53;
 const key=()=>$("apiKey").value.replace(/[^\x20-\x7E]/g,"").trim();
-function updateKeyStatus(){const n=key().length;const el=$("keyStatus");el.textContent="Введено: "+n+" символов. Требуется: "+EXPECTED_KEY_LENGTH+".";el.style.color=n===EXPECTED_KEY_LENGTH?"#55c58a":n>EXPECTED_KEY_LENGTH?"#e6a04b":"";$("scanButton").disabled=!state.zip||n!==EXPECTED_KEY_LENGTH||state.busy;}
+function updateKeyStatus(){const n=key().length;const el=$("keyStatus");el.textContent="Введено: "+n+" символов.";$("scanButton").disabled=!state.zip||n===0||state.busy;}
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const sizeText=n=>n<1048576?(n/1024).toFixed(0)+" KB":(n/1048576).toFixed(1)+" MB";
 function dateParts(name){const m=/^(\d{4})(\d{2})(\d{2})_(\d{2})(\d{2})(\d{2})\.aac$/i.exec(name);if(!m)throw Error("Неверное имя аудиофайла: "+name);return m.slice(1).map(Number);}
@@ -19,8 +18,8 @@ function localTimestamp(name,zone){
  if(!Number.isFinite(guess))throw Error("Некорректная дата "+name);return new Date(guess).toISOString();
 }
 async function hashBlob(blob){const d=await crypto.subtle.digest("SHA-256",await blob.arrayBuffer());return Array.from(new Uint8Array(d),b=>b.toString(16).padStart(2,"0")).join("");}
-async function apiFetch(options={}){const apiKey=key();if(!apiKey)throw Error("Введи PHONERECORD_IMPORT_API_KEY.");if(apiKey.length!==EXPECTED_KEY_LENGTH)throw Error("Неверная длина ключа: "+apiKey.length+" символов. Нужно ровно "+EXPECTED_KEY_LENGTH+". Проверь, что скопировано только значение секрета.");let r;try{r=await fetch(API_URL,{...options,headers:{...(options.headers||{}),"x-phonerecord-import-api-key":apiKey}});}catch(e){if(e?.name==="TimeoutError"||e?.name==="AbortError")throw Error("Сервер не ответил за 30 секунд. Проверка Neon прервана; аудиофайл не загружался.");throw Error("Не удалось связаться с сервером: "+(e?.message||"ошибка сети"));}const data=await r.json().catch(()=>({error:"Некорректный ответ сервера"}));if(!r.ok){const detail=data.expectedLength!==undefined?" (длина ключа на сервере: "+data.expectedLength+", на сайте: "+data.receivedLength+")":"";throw Error((data.error||("HTTP "+r.status))+detail);}return data;}
-function busy(v){state.busy=v;$("scanButton").disabled=v||!state.zip||key().length!==EXPECTED_KEY_LENGTH;$("importButton").disabled=v||!state.files.some(f=>!f.duplicate);}
+async function apiFetch(options={}){const apiKey=key();if(!apiKey)throw Error("Введи PHONERECORD_IMPORT_API_KEY.");let r;try{r=await fetch(API_URL,{...options,headers:{...(options.headers||{}),"x-phonerecord-import-api-key":apiKey}});}catch(e){if(e?.name==="TimeoutError"||e?.name==="AbortError")throw Error("Сервер не ответил за 30 секунд. Проверка Neon прервана; аудиофайл не загружался.");throw Error("Не удалось связаться с сервером: "+(e?.message||"ошибка сети"));}const data=await r.json().catch(()=>({error:"Некорректный ответ сервера"}));if(!r.ok){const detail=data.expectedLength!==undefined?" (длина ключа на сервере: "+data.expectedLength+", на сайте: "+data.receivedLength+")":"";throw Error((data.error||("HTTP "+r.status))+detail);}return data;}
+function busy(v){state.busy=v;$("scanButton").disabled=v||!state.zip||key().length===0;$("importButton").disabled=v||!state.files.some(f=>!f.duplicate);}
 function log(msg,type=""){const el=document.createElement("div");if(type)el.className=type;el.textContent=msg;$("log").appendChild(el);$("log").scrollTop=$("log").scrollHeight;}
 function progress(done,total){const p=total?Math.round(done/total*100):0;$("progressBar").style.width=p+"%";$("progressPercent").textContent=p+"%";$("progressLabel").textContent=done+" из "+total+" файлов обработано";}
 function render(){
