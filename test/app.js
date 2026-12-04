@@ -46,6 +46,21 @@ async function scan(){
   state.entries=entries;state.contacts=result.contacts||{};state.duplicates=result.duplicates||{};state.files=entries.map(e=>({...e,duplicate:!!state.duplicates[e.sha256]}));render();$("resultsPanel").classList.remove("hidden");if(state.lastUploadedRecordingId){$("verifyButton").classList.remove("hidden");$("verifyButton").disabled=false;$("verifyStatus").textContent="Готов к проверке";}$("scanStatus").textContent="Проверка завершена";$("fileSubtitle").textContent=entries.length+" аудиофайлов проверено";$("resultsPanel").scrollIntoView({behavior:"smooth",block:"start"});
  }catch(e){alert("Не удалось проверить архив: "+e.message);}finally{$("scanButton").querySelector("span").textContent="Проверить архив";busy(false);}
 }
+
+async function transcribeApprovedCalls(){
+ const button=$("transcribeButton");
+ if(!key()){alert("Укажи PHONERECORD_IMPORT_API_KEY.");return;}
+ button.disabled=true;$("transcribeStatus").textContent="Проверяю семь тестовых записей и отправляю на распознавание…";
+ try{
+  const result=await apiFetch({method:"POST",headers:{"Content-Type":"application/json"},signal:AbortSignal.timeout(60000),body:JSON.stringify({action:"transcribe-imports"})});
+  const outcomes=result.outcomes||[];
+  const submitted=outcomes.filter(x=>x.status==="submitted").length;
+  $("transcribeStatus").textContent="Отправлено на транскрибацию: "+submitted+" из 7. Ошибок: "+outcomes.filter(x=>x.http_status>=300).length+".";
+  for(const item of outcomes){log("Транскрибация "+item.recording_id+": "+item.status+(item.error?" — "+item.error:""),item.status==="submitted"?"ok":"warn");}
+ }catch(e){$("transcribeStatus").textContent="Не удалось запустить: "+e.message;log("Запуск транскрибации: "+e.message,"err");}
+ finally{button.disabled=!key();}
+}
+
 async function uploadOne(f){const blob=await f.entry.async("blob"),form=new FormData();form.append("metadata",JSON.stringify({folderPhone:f.folderPhone,filename:f.filename,sha256:f.sha256,recordedAt:f.recordedAt,size:f.size}));form.append("file",blob,f.filename);return apiFetch({method:"POST",body:form});}
 
 async function verifyUploaded(){
