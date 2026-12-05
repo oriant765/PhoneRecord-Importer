@@ -1,21 +1,22 @@
 # PhoneRecord Importer
 
-Отдельный статический сайт для импорта архива PhoneRecord в Supabase Storage.
+Отдельный статический сайт для импорта архива PhoneRecord. Метаданные записей сохраняются в Production Neon, а аудиофайлы — в существующем приватном Supabase Storage.
 
 ## Публикация
 
 - Репозиторий: https://github.com/oriant765/PhoneRecord-Importer
 - Сайт: https://oriant765.github.io/PhoneRecord-Importer/
 
-После первого push открой **Actions** и дождись успешного workflow `Deploy PhoneRecord Importer`. Если GitHub попросит выбрать источник публикации, в Settings → Pages выбери **GitHub Actions**.
+После push дождись успешного workflow `Deploy PhoneRecord Importer`. Источник GitHub Pages — **GitHub Actions**.
 
 ## Безопасность
 
-- `DEVICE_API_KEY` вводится в форме и передаётся только в заголовке HTTPS-запроса.
+- `PHONERECORD_IMPORT_API_KEY` вводится в форме и передаётся только в заголовке HTTPS-запроса `x-phonerecord-import-api-key`.
 - Ключ не записывается в файлы репозитория, localStorage или cookies.
-- Supabase service-role key никогда не отправляется в браузер.
-- Серверная Edge Function `phonerecord-import` проверяет ключ, вычисляет SHA-256 повторно, сопоставляет контакты и записывает файл в приватный bucket `call-recordings`.
-- Архив распаковывается в браузере. В Supabase отправляются отдельные AAC-файлы, а не ZIP целиком.
+- Supabase service-role key и Neon connection string никогда не отправляются в браузер.
+- Edge Function `phonerecord-import` проверяет API-ключ, вычисляет SHA-256 повторно, проверяет дубликаты и сопоставляет контакты.
+- ZIP распаковывается в браузере. На сервер отправляются отдельные AAC-файлы, а не ZIP целиком.
+- Bucket `call-recordings` остаётся приватным.
 
 ## Формат архива
 
@@ -31,10 +32,15 @@ PhoneRecord/
 
 ## Часовой пояс
 
-Время из имени файла трактуется как местное время выбранного IANA timezone. По умолчанию используется часовой пояс браузера; его можно поменять на сайте перед проверкой архива.
+Время из имени файла трактуется как местное время выбранного IANA timezone. По умолчанию используется часовой пояс браузера; его можно поменять на сайте перед проверкой.
 
-## Supabase
+## Production-конфигурация
 
-Endpoint: `https://sgwryxdurvncrqkzlyqs.supabase.co/functions/v1/phonerecord-import`
+- Edge Function: `https://sgwryxdurvncrqkzlyqs.supabase.co/functions/v1/phonerecord-import`
+- API secret: `PHONERECORD_IMPORT_API_KEY`
+- База данных: Production branch Neon `br-proud-mouse-bjaiq5ke`
+- Переменная подключения: `NEON_DATABASE_URL`
+- Storage: Production Supabase bucket `call-recordings`
+- Storage credentials берутся из стандартных Edge Function env `SUPABASE_URL` и `SUPABASE_SERVICE_ROLE_KEY`; при необходимости поддерживаются переопределения `STORAGE_SUPABASE_URL` и `STORAGE_SUPABASE_SERVICE_ROLE_KEY`.
 
-Требуется secret `DEVICE_API_KEY` и серверные переменные Supabase, доступные Edge Functions. Bucket `call-recordings` должен оставаться приватным.
+Не добавляй секреты в этот репозиторий или в клиентский JavaScript.
